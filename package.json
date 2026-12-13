@@ -1,0 +1,29 @@
+{
+  "name": "solana-longtail-pulse",
+  "version": "1.0.0",
+  "description": "LongTail Pulse — Solana Long-Tail DEX Capital Rotation, Pool Survival & Micro-Cap Telemetry Terminal powered by CoinGecko / GeckoTerminal API & Solana Mainnet RPC",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "solana",
+    "coingecko",
+    "geckoterminal",
+    "defi",
+    "analytics",
+    "dex",
+    "long-tail",
+    "hackathon"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

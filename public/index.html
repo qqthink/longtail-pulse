@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LongTail Pulse — Solana Long-Tail DEX Telemetry Terminal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Sticky Top Live Telemetry Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="pulse-dot" id="liveDot" title="Live CoinGecko / GeckoTerminal + Solana RPC stream"></span>
+        <div>
+          <div class="brand-title">LONGTAIL PULSE</div>
+          <div class="brand-sub">SOLANA DEX CAPITAL ROTATION &amp; SURVIVAL TERMINAL</div>
+        </div>
+      </div>
+
+      <div class="ticker-strip" id="tickerStrip">
+        <div class="ticker-item">
+          <span class="ticker-label">SOL / USD</span>
+          <span class="ticker-val mono" id="tickSolPrice">Loading…</span>
+          <span class="ticker-delta mono" id="tickSolChange"></span>
+        </div>
+        <div class="ticker-item">
+          <span class="ticker-label">SOLANA SLOT</span>
+          <span class="ticker-val mono" id="tickSlot">—</span>
+        </div>
+        <div class="ticker-item">
+          <span class="ticker-label">NON-VOTE TPS</span>
+          <span class="ticker-val mono cyan" id="tickTps">—</span>
+        </div>
+        <div class="ticker-item">
+          <span class="ticker-label">EPOCH</span>
+          <span class="ticker-val mono" id="tickEpoch">—</span>
+        </div>
+        <div class="ticker-item">
+          <span class="ticker-label">UNIVERSE</span>
+          <span class="ticker-val mono" id="tickPoolCount">—</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="sync-pill mono" id="syncBadge">Syncing…</span>
+        <button class="btn btn-ghost" id="btnRefresh" title="Refresh live CoinGecko & Solana RPC telemetry">↻ Refresh</button>
+        <a class="btn btn-ghost" href="/api/export/csv" download>↓ CSV</a>
+        <a class="btn btn-ghost" href="/api/export/json" download>↓ JSON</a>
+        <a class="btn btn-primary" href="#media-studio">✦ Alpha Briefing</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Loading / Error Banner -->
+    <div class="status-banner hidden" id="statusBanner"></div>
+
+    <!-- Executive KPI Strip -->
+    <section class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card">
+        <div class="kpi-label">Aggregate 24h DEX Volume</div>
+        <div class="kpi-value mono" id="kpiVol24h">—</div>
+        <div class="kpi-sub mono" id="kpiVolSub">Across tracked Solana pools</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Tracked Pool Liquidity</div>
+        <div class="kpi-value mono" id="kpiLiquidity">—</div>
+        <div class="kpi-sub mono" id="kpiLiqFdvSub">Median Liq/FDV: —</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Market-Wide Order Flow (Buy %)</div>
+        <div class="kpi-value mono" id="kpiBuyFlow">—</div>
+        <div class="flow-tri-bar" id="kpiFlowBars">
+          <div class="flow-row"><span>5m</span><div class="mini-track"><div class="mini-fill" id="barFlow5m"></div></div><span class="mono" id="valFlow5m">—</span></div>
+          <div class="flow-row"><span>1h</span><div class="mini-track"><div class="mini-fill" id="barFlow1h"></div></div><span class="mono" id="valFlow1h">—</span></div>
+          <div class="flow-row"><span>24h</span><div class="mini-track"><div class="mini-fill" id="barFlow24h"></div></div><span class="mono" id="valFlow24h">—</span></div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Organic vs. Wash-Risk Ratio</div>
+        <div class="kpi-value mono" id="kpiOrganicPct">—</div>
+        <div class="kpi-sub mono" id="kpiTrapCountSub">Risk Traps Flagged: —</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Leading DEX Venue (24h Vol)</div>
+        <div class="kpi-value" id="kpiTopDex">—</div>
+        <div class="kpi-sub mono" id="kpiTopDexSub">Share: —</div>
+      </div>
+    </section>
+
+    <!-- New Pools vs Trending Pools Regime Comparator -->
+    <section class="panel comparator-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Regime Comparator: Trending Pools vs. New Pools</h2>
+          <p class="panel-desc">Live structural divergence between established momentum leaders and freshly launched Solana micro-caps</p>
+        </div>
+        <span class="source-tag mono">LIVE COINGECKO / GECKOTERMINAL V2</span>
+      </div>
+      <div class="comparator-grid" id="comparatorGrid">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Interactive Charts Grid (Bloomberg x Dune Telemetry) -->
+    <section class="charts-layout">
+      <!-- Capital Rotation & Wash-Trade Scatter Radar -->
+      <div class="panel chart-wide">
+        <div class="panel-header">
+          <div>
+            <h2>Capital Rotation &amp; Wash-Trade Radar</h2>
+            <p class="panel-desc">Liquidity Depth (X, log) vs. 24h Vol/Liq Turnover (Y, log). Click any bubble to inspect live OHLCV &amp; Solana RPC mint audit.</p>
+          </div>
+          <div class="legend-pills">
+            <span class="pill pill-organic">● Organic Surge</span>
+            <span class="pill pill-spec">● High-Velocity</span>
+            <span class="pill pill-wash">● Wash/Bot Risk</span>
+          </div>
+        </div>
+        <div class="chart-wrap chart-tall">
+          <canvas id="scatterChart"></canvas>
+        </div>
+      </div>
+
+      <!-- DEX Market-Share Breakdown -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Solana DEX Market Share</h2>
+            <p class="panel-desc">Live share across Raydium, Meteora, Orca &amp; PumpSwap</p>
+          </div>
+          <div class="segmented" id="dexMetricToggle">
+            <button class="seg-btn active" data-metric="volume24hUsd">24h Vol</button>
+            <button class="seg-btn" data-metric="liquidityUsd">TVL</button>
+            <button class="seg-btn" data-metric="poolCount">Pools</button>
+          </div>
+        </div>
+        <div class="dex-chart-split">
+          <div class="chart-wrap chart-donut">
+            <canvas id="dexChart"></canvas>
+          </div>
+          <div class="dex-table-mini" id="dexMiniTable"></div>
+        </div>
+      </div>
+
+      <!-- Long-Tail Survival Curve -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Long-Tail Pool Survival Curve</h2>
+            <p class="panel-desc">Pool age cohort vs. median retained liquidity ($) &amp; % holding ≥$50K TVL</p>
+          </div>
+          <span class="source-tag mono">AGE COHORT DECAY</span>
+        </div>
+        <div class="chart-wrap chart-med">
+          <canvas id="survivalChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top 5 Surging & Top 3 Traps Highlights -->
+    <section class="highlights-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>▲ Top 5 Surging Long-Tail Pools</h2>
+            <p class="panel-desc">Highest composite organic velocity, depth &amp; buy-flow conviction right now</p>
+          </div>
+          <span class="pill pill-organic">LIVE ALPHA</span>
+        </div>
+        <div class="highlight-list" id="topSurgingList"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>⚠ Top 3 Liquidity-Risk Traps</h2>
+            <p class="panel-desc">Active volume paired with fragile depth, FDV overhang, or wash-loop anomalies</p>
+          </div>
+          <span class="pill pill-wash">RISK RADAR</span>
+        </div>
+        <div class="highlight-list" id="topTrapsList"></div>
+      </div>
+    </section>
+
+    <!-- Interactive Filterable Pool Leaderboard -->
+    <section class="panel leaderboard-panel" id="leaderboard">
+      <div class="panel-header wrap-header">
+        <div>
+          <h2>Micro-Cap DEX Telemetry Leaderboard</h2>
+          <p class="panel-desc">Click any row to expand live GeckoTerminal OHLCV sparkline &amp; Solana Mainnet RPC SPL/Token-2022 mint audit</p>
+        </div>
+        <div class="filter-bar">
+          <div class="segmented" id="cohortTabs">
+            <button class="seg-btn active" data-cohort="all">All Pools</button>
+            <button class="seg-btn" data-cohort="trending">Trending</button>
+            <button class="seg-btn" data-cohort="new">New Pools</button>
+            <button class="seg-btn" data-cohort="organic">Organic Surges</button>
+            <button class="seg-btn" data-cohort="traps">Risk Traps</button>
+          </div>
+          <div class="segmented" id="dexPills">
+            <button class="seg-btn active" data-dex="all">All DEX</button>
+            <button class="seg-btn" data-dex="PumpSwap">PumpSwap</button>
+            <button class="seg-btn" data-dex="Raydium">Raydium</button>
+            <button class="seg-btn" data-dex="Meteora">Meteora</button>
+            <button class="seg-btn" data-dex="Orca">Orca</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-controls">
+        <input type="search" id="searchInput" class="search-input" placeholder="Search token symbol, pair, pool address, or DEX…" />
+        <select id="minLiqSelect" class="select-input">
+          <option value="0">Min Liquidity: Any</option>
+          <option value="10000">Min Liquidity: ≥ $10K</option>
+          <option value="50000">Min Liquidity: ≥ $50K</option>
+          <option value="100000">Min Liquidity: ≥ $100K</option>
+        </select>
+        <span class="match-count mono" id="matchCount">0 pools</span>
+      </div>
+
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Pool / DEX Venue</th>
+              <th class="sortable num" data-sort="change24h">Price &amp; 24h</th>
+              <th class="sortable num" data-sort="liquidity">Liquidity</th>
+              <th class="sortable num" data-sort="liqToFdv">Liq / FDV</th>
+              <th class="sortable num active-sort" data-sort="vol24h">24h Volume ↓</th>
+              <th class="sortable num" data-sort="turnover">Vol / Liq</th>
+              <th class="sortable" data-sort="buyPressure1h">Buy Pressure (5m / 1h / 24h)</th>
+              <th class="sortable num" data-sort="rotation">1h Pace</th>
+              <th>Flow Signal</th>
+              <th class="sortable num" data-sort="healthScore">Health</th>
+            </tr>
+          </thead>
+          <tbody id="poolTableBody">
+            <tr><td colspan="10" class="loading-cell">Connecting to live CoinGecko / GeckoTerminal Solana feeds…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Automated "Long-Tail Alpha Briefing" Media Engine -->
+    <section class="panel media-panel" id="media-studio">
+      <div class="panel-header wrap-header">
+        <div>
+          <h2>Automated Daily "Long-Tail Alpha Briefing" Media Studio</h2>
+          <p class="panel-desc">One-click publication-ready X/Twitter thread, Markdown research dispatch, and JSON syndication feed generated strictly from live telemetry</p>
+        </div>
+        <div class="media-actions">
+          <div class="segmented" id="mediaTabs">
+            <button class="seg-btn active" data-tab="thread">𝕏 Thread</button>
+            <button class="seg-btn" data-tab="markdown">Markdown Newsletter</button>
+            <button class="seg-btn" data-tab="feed">JSON Feed</button>
+          </div>
+          <button class="btn btn-primary" id="btnCopyBriefing">⧉ Copy Active Format</button>
+          <button class="btn btn-ghost" id="btnDownloadMd">↓ Download .md</button>
+          <a class="btn btn-ghost" href="/api/briefing?format=feed" target="_blank" rel="noopener">↗ Live JSON Endpoint</a>
+        </div>
+      </div>
+
+      <div class="media-body">
+        <div class="media-pane" id="paneThread">
+          <div class="tweet-grid" id="tweetGrid"></div>
+        </div>
+        <div class="media-pane hidden" id="paneMarkdown">
+          <pre class="code-box mono" id="markdownBox"></pre>
+        </div>
+        <div class="media-pane hidden" id="paneFeed">
+          <pre class="code-box mono" id="feedBox"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>
+        <strong>LongTail Pulse</strong> · Built for <em>Long Tail: A CoinGecko API Hackathon on Solana</em> (Analytics, Data &amp; Media Track)
+      </div>
+      <div class="mono footer-sources">
+        100% Live Data · CoinGecko API v3 · GeckoTerminal Solana API v2 · Solana Mainnet-Beta RPC
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast hidden" id="toast">Copied to clipboard</div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
